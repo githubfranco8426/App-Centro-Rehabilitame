@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Paso = {
-  numero: 1 | 2 | 3 | 4;
+  numero: 1 | 2 | 3;
   etiqueta: string;
   href?: string;
 };
@@ -13,21 +13,22 @@ export function ReservaPasos({
   titulo,
   especialidadId,
   servicioId,
+  profesionalId,
 }: {
-  pasoActual: 1 | 2 | 3 | 4;
+  pasoActual: 1 | 2 | 3;
   titulo?: string;
   especialidadId?: string;
   servicioId?: string;
+  profesionalId?: string;
 }) {
   const pasos: Paso[] = [
     {
       numero: 1,
-      etiqueta: "Identificación",
-      href: especialidadId ? `/reservar/identificacion?especialidad=${especialidadId}` : "/reservar/identificacion",
+      etiqueta: "Atención",
+      href: especialidadId ? `/reservar?especialidad=${especialidadId}${profesionalId ? `&profesional=${profesionalId}` : ""}` : "/reservar?modo=especialidad&modalidad=consulta",
     },
-    { numero: 2, etiqueta: "Servicio", href: especialidadId ? `/reservar?especialidad=${especialidadId}` : "/reservar" },
-    { numero: 3, etiqueta: "Fecha y hora", href: servicioId ? `/reservar/${servicioId}` : undefined },
-    { numero: 4, etiqueta: "Confirmar" },
+    { numero: 2, etiqueta: "Horario", href: servicioId ? `/reservar/${servicioId}${profesionalId ? `?profesional=${profesionalId}` : ""}` : undefined },
+    { numero: 3, etiqueta: "Confirmar" },
   ];
 
   return (
@@ -57,7 +58,7 @@ export function ReservaPasos({
           const etiqueta = (
             <span
               className={cn(
-                "hidden text-sm transition-colors sm:inline",
+                "text-xs transition-colors sm:text-sm",
                 activo ? "font-semibold text-foreground" : "text-muted-foreground",
                 puedeNavegar && "group-hover:text-foreground",
               )}

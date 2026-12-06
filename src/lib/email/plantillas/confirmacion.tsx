@@ -1,6 +1,6 @@
 import { Head, Html, Preview, Section } from "@react-email/components";
 import { cardStyle } from "./estilos";
-import { MarcoCorreo, BotonAdministrar } from "./marco";
+import { MarcoCorreo, BotonAdministrar, FechaDestacada } from "./marco";
 import { Fila, SeparadorPunteado, TarjetaProfesional, TituloSeccion } from "./filas";
 
 export interface ConfirmacionEmailProps {
@@ -27,20 +27,20 @@ export function ConfirmacionEmail({
   fechaFormateada,
 }: ConfirmacionEmailProps) {
   return (
-    <Html>
+    <Html lang="es">
       <Head />
-      <Preview>Confirmamos tu hora en Centro Rehabilita.me</Preview>
+      <Preview>{fechaFormateada} · Tu hora con {profesionalNombre} está confirmada.</Preview>
       <MarcoCorreo
-        saludoTitulo={`Estimado(a) ${pacienteNombre}.`}
-        saludoTexto="Muchas gracias por agendar tu cita con nosotros."
+        saludoTitulo="Tu hora está confirmada"
+        saludoTexto={`Hola, ${pacienteNombre}. Gracias por confiar en Rehabilítame. Estos son los detalles de tu atención en consulta.`}
       >
         <Section style={cardStyle}>
+          <FechaDestacada fecha={fechaFormateada} />
           <TarjetaProfesional nombre={profesionalNombre} especialidad={especialidadNombre} />
 
           <SeparadorPunteado />
 
           <TituloSeccion>Datos de la reserva</TituloSeccion>
-          <Fila label="Fecha" valor={fechaFormateada} destacado />
           <Fila label="Servicio" valor={servicioNombre} ultimo={!sedeNombre && !sedeDireccion} />
           {sedeNombre && <Fila label="Centro" valor={sedeNombre} ultimo={!sedeDireccion} />}
           {sedeDireccion && <Fila label="Dirección" valor={sedeDireccion} ultimo />}

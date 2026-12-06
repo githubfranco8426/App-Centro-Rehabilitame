@@ -1,3 +1,4 @@
+import { nombreAtendido } from "@/lib/citas/nino";
 import Link from "next/link";
 import { addDays, format, startOfMonth, subDays } from "date-fns";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
@@ -47,7 +48,7 @@ export default async function AgendaTablaPage({
   let query = supabase
     .from("citas")
     .select(
-      "id, fecha_inicio, estado, profiles!citas_paciente_id_fkey(nombre), servicios(nombre), profesionales!inner(id, nombre, especialidad_id, especialidades(nombre))",
+      "id, fecha_inicio, fecha_fin, modalidad, comuna_domicilio, traslado_antes, traslado_despues, estado, nino_nombre, nino_fecha_nacimiento, pacientes_domiciliarios(nombre), profiles!citas_paciente_id_fkey(nombre), servicios(nombre), profesionales!inner(id, nombre, especialidad_id, especialidades(nombre))",
     )
     .gte("fecha_inicio", inicioDia.toISOString())
     .lt("fecha_inicio", finDia.toISOString())
@@ -135,7 +136,7 @@ export default async function AgendaTablaPage({
             </TableHeader>
             <TableBody>
               {citas.map((cita) => {
-                const paciente = unico(cita.profiles);
+                const paciente = unico(cita.pacientes_domiciliarios) ?? unico(cita.profiles);
                 const servicio = unico(cita.servicios);
                 const profesional = unico(cita.profesionales);
                 const especialidad = profesional ? unico(profesional.especialidades) : null;
@@ -148,10 +149,10 @@ export default async function AgendaTablaPage({
                     </TableCell>
                     <TableCell>
                       <Link href={`/admin/citas/${cita.id}`} className="block hover:underline">
-                        {paciente?.nombre ?? "—"}
+                        {nombreAtendido(cita, paciente?.nombre) || "—"}
                       </Link>
                     </TableCell>
-                    <TableCell>{servicio?.nombre ?? "—"}</TableCell>
+                    <TableCell>{servicio?.nombre ?? "—"}{cita.modalidad === "domicilio" && <p className="mt-1 text-xs text-primary">Domicilio · {cita.comuna_domicilio}<br />{Math.round((new Date(cita.fecha_fin).getTime() - new Date(cita.fecha_inicio).getTime()) / 60000)} min · traslado {cita.traslado_antes}/{cita.traslado_despues} min</p>}</TableCell>
                     <TableCell>{profesional?.nombre ?? "—"}</TableCell>
                     <TableCell>{especialidad?.nombre ?? "—"}</TableCell>
                     <TableCell>

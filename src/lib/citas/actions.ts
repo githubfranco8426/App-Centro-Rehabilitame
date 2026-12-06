@@ -4,10 +4,12 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { fromZonedTime } from "date-fns-tz";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { rutSchema, datosContactoSchema } from "@/lib/validaciones/auth";
+import { rutSchema, datosContactoSchema, contactoReservaSchema, datosNinoSchema, type DatosNinoInput } from "@/lib/validaciones/auth";
+import { obtenerSlotsDisponibles } from "./disponibilidad";
+import { esServicioDomiciliario } from "./modalidad";
 import { formatearRut } from "@/lib/validaciones/rut";
 import { ZONA_HORARIA } from "@/lib/tiempo";
 import { LEAD_TIME_MINUTOS_PACIENTE, puedeGestionarCita } from "@/lib/citas/reglas";
@@ -32,6 +34,7 @@ async function crearCita(
   supabase: SupabaseClient,
   pacienteId: string,
   reserva: z.infer<typeof reservaSchema>,
+  nino?: DatosNinoInput,
 ): Promise<{ error: string } | { citaId: string }> {
   const { data, error } = await supabase
     .from("citas")
@@ -43,6 +46,7 @@ async function crearCita(
       fecha_fin: reserva.fechaFin,
       estado: "pendiente",
       creada_por: pacienteId,
+      ...(nino ? { nino_nombre: nino.ninoNombre, nino_fecha_nacimiento: nino.ninoFechaNacimiento } : {}),
     })
     .select("id")
     .single();
@@ -149,16 +153,42 @@ export async function completarIdentificacion(formData: FormData) {
  */
 export async function reservarConContacto(formData: FormData) {
   const reserva = parseReserva(formData);
-  const contacto = await obtenerContactoCompleto();
+  // Datos en la confirmación; los enlaces anteriores conservan su borrador.
+  const datos = contactoReservaSchema.safeParse(formData.has("rut") ? Object.fromEntries(formData) : await obtenerContactoCompleto());
 
   if (!reserva.success) {
     return { error: "El horario elegido ya no es válido. Vuelve a intentarlo." };
   }
-  if (!contacto) {
-    return { error: "Tu identificación expiró. Vuelve a empezar la reserva." };
+  if (!datos.success) {
+    return { error: datos.error.issues[0]?.message ?? "Completa tus datos para confirmar." };
   }
+  const contacto = { ...datos.data, rut: formatearRut(datos.data.rut) };
+  // Conservar los datos también si debe volver a elegir un horario.
+  // La confirmación ya no redirige cuando falta identificación previa.
+  await guardarContactoBorrador(contacto);
 
   const admin = createAdminClient();
+  const inicio = new Date(reserva.data.fechaInicio);
+  const fin = new Date(reserva.data.fechaFin);
+  if (!Number.isFinite(inicio.getTime()) || !Number.isFinite(fin.getTime()) || inicio.getTime() <= Date.now()) return { error: "Ese horario ya no está disponible. Elige otro." };
+  const [{ data: servicio }, { data: profesional }] = await Promise.all([
+    admin.from("servicios").select("especialidad_id,nombre,linea").eq("id", reserva.data.servicioId).eq("activo", true).maybeSingle(),
+    admin.from("profesionales").select("especialidad_id").eq("id", reserva.data.profesionalId).eq("activo", true).maybeSingle(),
+  ]);
+  if (!servicio || !profesional || servicio.especialidad_id !== profesional.especialidad_id) return { error: "Esta atención ya no está disponible. Elige otra." };
+  let nino: DatosNinoInput | undefined;
+  if (servicio.linea === "kids") {
+    const datosNino = datosNinoSchema.safeParse({
+      ninoNombre: formData.get("ninoNombre"),
+      ninoFechaNacimiento: formData.get("ninoFechaNacimiento"),
+    });
+    if (!datosNino.success) return { error: datosNino.error.issues[0]?.message ?? "Completa los datos del niño o niña." };
+    nino = datosNino.data;
+  }
+  if (esServicioDomiciliario(servicio.nombre)) return { error: "Para atención a domicilio, solicita una evaluación domiciliaria. El equipo coordinará el profesional, el valor y el horario." };
+  const fechaStr = formatInTimeZone(inicio, ZONA_HORARIA, "yyyy-MM-dd");
+  const slots = await obtenerSlotsDisponibles(admin, { profesionalId: reserva.data.profesionalId, servicioId: reserva.data.servicioId, fecha: fromZonedTime(`${fechaStr}T12:00:00`, ZONA_HORARIA), fechaStr });
+  if (!slots.some((s) => Date.parse(s.slot_inicio) === inicio.getTime() && Date.parse(s.slot_fin) === fin.getTime())) return { error: "Ese horario ya no está disponible. Cambia el horario; tus datos siguen aquí." };
 
   const { data: perfilExistente } = await admin
     .from("profiles")
@@ -175,7 +205,7 @@ export async function reservarConContacto(formData: FormData) {
       user_metadata: { nombre: contacto.nombre, telefono: contacto.telefono, rut: contacto.rut },
     });
     if (crearError || !nuevoUsuario.user) {
-      return { error: "No se pudo crear la cuenta: " + (crearError?.message ?? "") };
+      return { error: "No pudimos confirmar la reserva. Revisa tu correo e intenta nuevamente." };
     }
     pacienteId = nuevoUsuario.user.id;
   } else {
@@ -185,7 +215,7 @@ export async function reservarConContacto(formData: FormData) {
       .eq("id", pacienteId);
   }
 
-  const resultado = await crearCita(admin, pacienteId, reserva.data);
+  const resultado = await crearCita(admin, pacienteId, reserva.data, nino);
   if ("error" in resultado) {
     return { error: resultado.error };
   }
@@ -244,9 +274,9 @@ export async function cambiarEstadoCita(citaId: string, formData: FormData): Pro
     update.cancelada_por = user?.id;
   }
 
-  const { error } = await supabase.from("citas").update(update).eq("id", citaId);
-  if (error) {
-    redirect(`${path}?error=${encodeURIComponent("No se pudo actualizar: " + error.message)}`);
+  const { data: actualizada, error } = await supabase.from("citas").update(update).eq("id", citaId).eq("modalidad", "consulta").select("id").maybeSingle();
+  if (error || !actualizada) {
+    redirect(`${path}?error=${encodeURIComponent("No se pudo actualizar la cita. Revisa tu sesión e intenta nuevamente.")}`);
   }
 
   if (parsed.data.estado === "cancelada") {
@@ -279,6 +309,7 @@ export async function reagendarCitaAdmin(citaId: string, formData: FormData): Pr
     .from("citas")
     .select("paciente_id, profesional_id, servicio_id, fecha_inicio, servicios(duracion_minutos)")
     .eq("id", citaId)
+    .eq("modalidad", "consulta")
     .single();
 
   if (fetchError || !citaOriginal) {
@@ -356,7 +387,10 @@ export async function cancelarCitaPaciente(citaId: string): Promise<void> {
     );
   }
 
-  await supabase.from("citas").update({ estado: "cancelada", cancelada_por: user.id }).eq("id", citaId);
+  const { data: cancelada, error: cancelError } = await supabase.from("citas").update({ estado: "cancelada", cancelada_por: user.id }).eq("id", citaId).eq("paciente_id", user.id).eq("estado", cita.estado).select("id").maybeSingle();
+  if (cancelError || !cancelada) {
+    redirect(`/mis-horas?error=${encodeURIComponent("No se pudo cancelar la cita. Revisa su estado e intenta nuevamente.")}`);
+  }
   await notificarCambioCita(supabase, citaId, "cancelacion");
   await sincronizarCancelacion(supabase, citaId);
 

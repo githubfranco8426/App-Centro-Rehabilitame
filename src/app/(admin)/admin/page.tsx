@@ -1,3 +1,4 @@
+import { nombreAtendido } from "@/lib/citas/nino";
 import Link from "next/link";
 import { addDays, format, startOfMonth, subDays } from "date-fns";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
@@ -72,7 +73,7 @@ export default async function AdminAgendaPage({
 
   const { data: citasData } = await supabase
     .from("citas")
-    .select("id, fecha_inicio, profesional_id, servicios(nombre), profiles!citas_paciente_id_fkey(nombre)")
+    .select("id, fecha_inicio, fecha_fin, reserva_inicio, reserva_fin, modalidad, comuna_domicilio, traslado_antes, traslado_despues, profesional_id, nino_nombre, nino_fecha_nacimiento, pacientes_domiciliarios(nombre), servicios(nombre), profiles!citas_paciente_id_fkey(nombre)")
     .gte("fecha_inicio", inicioDia.toISOString())
     .lt("fecha_inicio", finDia.toISOString())
     .neq("estado", "cancelada");
@@ -144,6 +145,14 @@ export default async function AdminAgendaPage({
           </div>
         </div>
 
+        {citas.some((c) => c.modalidad === "domicilio" && profesionales.some((p) => p.id === c.profesional_id)) && <section className="mb-5 space-y-3" aria-label="Visitas domiciliarias del día">
+          <h2 className="font-semibold">Visitas domiciliarias</h2>
+          {citas.filter((c) => c.modalidad === "domicilio" && profesionales.some((p) => p.id === c.profesional_id)).map((c) => <Link href={`/admin/citas/${c.id}`} key={c.id} className="block rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
+            <p className="font-semibold">{unico(c.pacientes_domiciliarios)?.nombre} · {c.comuna_domicilio}</p>
+            <p>{formatInTimeZone(c.fecha_inicio, ZONA_HORARIA, "HH:mm")} — {formatInTimeZone(c.fecha_fin, ZONA_HORARIA, "HH:mm")} · {profesionales.find((p) => p.id === c.profesional_id)?.nombre} · {Math.round((new Date(c.fecha_fin).getTime() - new Date(c.fecha_inicio).getTime()) / 60000)} min</p>
+            <p className="text-muted-foreground">Traslado: {c.traslado_antes} min antes y {c.traslado_despues} min después · intervalo reservado {formatInTimeZone(c.reserva_inicio, ZONA_HORARIA, "HH:mm")} — {formatInTimeZone(c.reserva_fin, ZONA_HORARIA, "HH:mm")}</p>
+          </Link>)}
+        </section>}
         {profesionales.length === 0 ? (
           <div className="p-6 text-sm text-muted-foreground">
             No hay profesionales cargados todavía.
@@ -190,10 +199,12 @@ export default async function AdminAgendaPage({
                     const cita = citas.find(
                       (c) =>
                         c.profesional_id === p.id &&
-                        formatInTimeZone(new Date(c.fecha_inicio), ZONA_HORARIA, "HH:mm") === hora,
+                        (c.modalidad === "domicilio"
+                          ? new Date(c.reserva_inicio).getTime() < fromZonedTime(`${fechaStr}T${hora}`, ZONA_HORARIA).getTime() + 30 * 60000 && new Date(c.reserva_fin).getTime() > fromZonedTime(`${fechaStr}T${hora}`, ZONA_HORARIA).getTime()
+                          : formatInTimeZone(new Date(c.fecha_inicio), ZONA_HORARIA, "HH:mm") === hora),
                     );
                     const servicio = cita ? unico(cita.servicios) : null;
-                    const paciente = cita ? unico(cita.profiles) : null;
+                    const paciente = cita ? (unico(cita.pacientes_domiciliarios) ?? unico(cita.profiles)) : null;
                     return (
                       <div key={p.id} className="h-14 border-l border-border/60 p-1">
                         {cita && (
@@ -201,8 +212,8 @@ export default async function AdminAgendaPage({
                             href={`/admin/citas/${cita.id}`}
                             className={`block h-full rounded-lg border-l-2 px-2 py-1 text-xs shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${COLORES_CITA[i % COLORES_CITA.length]}`}
                           >
-                            <p className="font-medium leading-tight">{paciente?.nombre}</p>
-                            <p className="leading-tight text-muted-foreground">{servicio?.nombre}</p>
+                            <p className="font-medium leading-tight">{nombreAtendido(cita, paciente?.nombre)}</p>
+                            <p className="leading-tight text-muted-foreground">{cita.modalidad === "domicilio" ? "Domicilio / traslado" : servicio?.nombre}</p>
                           </Link>
                         )}
                       </div>

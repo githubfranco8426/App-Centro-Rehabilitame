@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Text } from "@react-email/components";
+import { Column, Row, Text } from "@react-email/components";
 import {
   avatarStyle,
   dashedHrStyle,
@@ -7,7 +7,6 @@ import {
   highlightRowStyle,
   profesionalNombreStyle,
   rowLabelStyle,
-  rowStyle,
   sectionTitleStyle,
 } from "./estilos";
 
@@ -48,11 +47,11 @@ export function Fila({
   valorStyle?: CSSProperties;
 }) {
   return (
-    <div style={{ ...rowStyle, ...(ultimo ? { borderBottom: "none" } : {}) }}>
-      <Text style={rowLabelStyle}>{label}</Text>
-      <Text style={{ ...(destacado ? highlightRowStyle : { fontSize: "14px", fontWeight: 600, color: "#111111", margin: 0, textAlign: "right" as const }), ...valorStyle }}>
+    <Row style={{ borderBottom: ultimo ? "none" : "1px solid #eef1f4" }}>
+      <Column style={{ width: "32%", padding: "12px 8px 12px 0", verticalAlign: "top" }}><Text style={rowLabelStyle}>{label}</Text></Column>
+      <Column style={{ padding: "12px 0", verticalAlign: "top", overflowWrap: "anywhere", wordBreak: "break-word" }}><Text style={{ ...(destacado ? highlightRowStyle : { fontSize: "14px", fontWeight: 600, color: "#111111", margin: 0, textAlign: "right" as const }), ...valorStyle }}>
         {valor}
-      </Text>
-    </div>
+      </Text></Column>
+    </Row>
   );
 }

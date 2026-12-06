@@ -17,6 +17,7 @@ export async function sincronizarCreacion(supabase: SupabaseClient, citaId: stri
         "fecha_inicio, fecha_fin, profesional_id, profiles!citas_paciente_id_fkey(nombre), servicios(nombre)",
       )
       .eq("id", citaId)
+      .eq("modalidad", "consulta")
       .single();
 
     if (!cita) return;
@@ -49,6 +50,7 @@ export async function sincronizarCancelacion(supabase: SupabaseClient, citaId: s
       .from("citas")
       .select("profesional_id, google_event_id")
       .eq("id", citaId)
+      .eq("modalidad", "consulta")
       .single();
 
     if (!cita?.google_event_id) return;

@@ -1,3 +1,4 @@
+import { persistirEventoDomicilio } from "./evento-domicilio";
 import { obtenerAccessTokenValido } from "./tokens";
 
 const API = "https://www.googleapis.com/calendar/v3";
@@ -71,6 +72,7 @@ export async function obtenerCuposConsulta(
   profesionalId: string,
   desdeIso: string,
   hastaIso: string,
+  marcador = MARCADOR_CUPOS,
 ): Promise<{ start: string; end: string }[]> {
   try {
     const { token } = await obtenerAccessTokenValido(profesionalId);
@@ -96,10 +98,24 @@ export async function obtenerCuposConsulta(
     }>;
 
     return eventos
-      .filter((e) => e.summary?.startsWith(MARCADOR_CUPOS) && e.start?.dateTime && e.end?.dateTime)
+      .filter((e) => e.summary?.startsWith(marcador) && e.start?.dateTime && e.end?.dateTime)
       .map((e) => ({ start: e.start!.dateTime!, end: e.end!.dateTime! }));
   } catch (err) {
     console.error("Google Calendar (cupos de consulta):", err);
     return [];
   }
+}
+
+export async function obtenerCuposDomicilio(profesionalId: string, desdeIso: string, hastaIso: string) {
+  const bloques = await obtenerCuposConsulta(profesionalId, desdeIso, hastaIso, "Cupos de domicilio");
+  return bloques.map((b) => ({ inicio: b.start, fin: b.end }));
+}
+
+// ID estable: un reintento tras una respuesta perdida nunca crea otra visita.
+export async function guardarEventoDomicilio(profesionalId: string, id: string, evento: EventoInput | null): Promise<boolean> {
+  try {
+    const { token } = await obtenerAccessTokenValido(profesionalId);
+    if (!token) return false;
+    return persistirEventoDomicilio(token, id, evento);
+  } catch { return false; }
 }

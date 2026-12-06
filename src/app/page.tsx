@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, MapPin } from "lucide-react";
 import { LiquidBackground } from "@/components/liquid-background";
+import { EntradaDomicilio } from "@/components/domicilio/entrada";
 
 export default function Home() {
   return (
@@ -15,11 +16,12 @@ export default function Home() {
             Iquique y Alto Hospicio
           </p>
           <h1 className="font-heading mt-7 text-balance text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-            Agenda tu atención con rehabilita.me
+            Agenda tu atención con Rehabilitame
           </h1>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-foreground/75">
             Kinesiología y fonoaudiología para ti y tu familia. Elige el área que necesitas y encuentra una hora disponible.
           </p>
+          <div className="mt-7"><EntradaDomicilio /></div>
           <Link
             href="/reservar"
             className="mt-9 inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-primary px-8 text-base font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"

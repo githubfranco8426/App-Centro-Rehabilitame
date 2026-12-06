@@ -52,6 +52,7 @@ const actualizarSchema = z.object({
   nombre: z.string().min(2, "Ingresá un nombre válido"),
   especialidadId: z.uuid(),
   activo: z.string().optional(),
+  domicilioHabilitado: z.string().optional(),
 });
 
 export async function actualizarProfesional(profesionalId: string, formData: FormData): Promise<void> {
@@ -60,6 +61,7 @@ export async function actualizarProfesional(profesionalId: string, formData: For
     nombre: formData.get("nombre"),
     especialidadId: formData.get("especialidadId"),
     activo: formData.get("activo") ?? undefined,
+    domicilioHabilitado: formData.get("domicilioHabilitado") ?? undefined,
   });
   if (!parsed.success) {
     redirigirConError(path, parsed.error.issues[0]?.message ?? "Datos inválidos.");
@@ -72,6 +74,7 @@ export async function actualizarProfesional(profesionalId: string, formData: For
       nombre: parsed.data.nombre,
       especialidad_id: parsed.data.especialidadId,
       activo: parsed.data.activo === "on",
+      domicilio_habilitado: parsed.data.domicilioHabilitado === "on",
     })
     .eq("id", profesionalId);
 
@@ -84,6 +87,7 @@ export async function actualizarProfesional(profesionalId: string, formData: For
 }
 
 const disponibilidadSchema = z.object({
+  modalidad: z.enum(["consulta", "domicilio"]),
   diaSemana: z.coerce.number().min(0).max(6),
   horaInicio: z.string().min(1),
   horaFin: z.string().min(1),
@@ -92,6 +96,7 @@ const disponibilidadSchema = z.object({
 export async function agregarDisponibilidad(profesionalId: string, formData: FormData): Promise<void> {
   const path = `/admin/profesionales/${profesionalId}`;
   const parsed = disponibilidadSchema.safeParse({
+    modalidad: formData.get("modalidad") ?? "consulta",
     diaSemana: formData.get("diaSemana"),
     horaInicio: formData.get("horaInicio"),
     horaFin: formData.get("horaFin"),
@@ -105,6 +110,7 @@ export async function agregarDisponibilidad(profesionalId: string, formData: For
 
   const supabase = await createClient();
   const { error } = await supabase.from("disponibilidad_semanal").insert({
+    modalidad: parsed.data.modalidad,
     profesional_id: profesionalId,
     dia_semana: parsed.data.diaSemana,
     hora_inicio: parsed.data.horaInicio,

@@ -19,12 +19,13 @@ type ResultadoToken = { conectado: boolean; token: TokenInfo | null };
 export async function obtenerAccessTokenValido(profesionalId: string): Promise<ResultadoToken> {
   const supabase = createAdminClient();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profesional_google_tokens")
     .select("refresh_token, access_token, access_token_expira, calendar_id")
     .eq("profesional_id", profesionalId)
     .maybeSingle();
 
+  if (error) return { conectado: true, token: null };
   if (!data) return { conectado: false, token: null };
 
   const vigente =

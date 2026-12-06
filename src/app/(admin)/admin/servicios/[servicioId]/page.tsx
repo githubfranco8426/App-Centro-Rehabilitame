@@ -20,7 +20,7 @@ export default async function EditarServicioPage({
 
   const { data: servicio } = await supabase
     .from("servicios")
-    .select("id, nombre, activo, especialidad_id, duracion_minutos, precio")
+    .select("id, nombre, activo, especialidad_id, duracion_minutos, precio, domicilio_habilitado, linea")
     .eq("id", servicioId)
     .single();
 
@@ -85,6 +85,9 @@ export default async function EditarServicioPage({
               <input type="checkbox" name="activo" defaultChecked={servicio.activo} />
               Activo (visible para reservar)
             </label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="linea" value="kids" defaultChecked={servicio.linea === "kids"} />Rehabilítame Kids (agenda infantil)</label>
+            <input type="hidden" name="lineaEnviada" value="1" />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="domicilioHabilitado" defaultChecked={servicio.domicilio_habilitado} />Habilitado para evaluación domiciliaria</label>
             <Button type="submit" className="self-start">
               Guardar
             </Button>

@@ -41,3 +41,21 @@ export type DatosContactoInput = z.infer<typeof datosContactoSchema>;
 export const contactoReservaSchema = rutSchema.extend(datosContactoSchema.shape);
 
 export type ContactoReservaInput = z.infer<typeof contactoReservaSchema>;
+
+// Rehabilítame Kids: reserva el adulto responsable; la atención es para el
+// niño o niña. Se acepta hasta 17 años para no bloquear hermanos mayores,
+// aunque la línea está pensada para 0–3 años.
+export const datosNinoSchema = z.object({
+  ninoNombre: z.string().trim().min(2, "Ingresa el nombre del niño o niña"),
+  ninoFechaNacimiento: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Ingresa su fecha de nacimiento")
+    .refine((valor) => {
+      const fecha = new Date(`${valor}T12:00:00`);
+      const hoy = new Date();
+      const limite = new Date(hoy.getFullYear() - 18, hoy.getMonth(), hoy.getDate());
+      return Number.isFinite(fecha.getTime()) && fecha <= hoy && fecha > limite;
+    }, "Revisa la fecha de nacimiento"),
+});
+
+export type DatosNinoInput = z.infer<typeof datosNinoSchema>;

@@ -1,3 +1,4 @@
+import { nombreAtendido } from "@/lib/citas/nino";
 import { notFound } from "next/navigation";
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 import { es } from "date-fns/locale";
@@ -11,6 +12,7 @@ import { LabeledSelect } from "@/components/admin/labeled-select";
 import { cambiarEstadoCita, reagendarCitaAdmin } from "@/lib/citas/actions";
 import { ESTADOS_CITA } from "@/lib/citas/reglas";
 import { ZONA_HORARIA } from "@/lib/tiempo";
+import { CitaDomicilioDetalle, type CitaDomicilio } from "@/components/domicilio/cita-detalle";
 
 function unico<T>(valor: T | T[] | null): T | null {
   if (!valor) return null;
@@ -35,12 +37,13 @@ export default async function DetalleCitaPage({
   const { data: cita } = await supabase
     .from("citas")
     .select(
-      "id, fecha_inicio, fecha_fin, estado, profiles!citas_paciente_id_fkey(nombre, telefono), profesionales(nombre), servicios(nombre, duracion_minutos)",
+      "id, modalidad, fecha_inicio, fecha_fin, estado, solicitud_id, direccion_domicilio, comuna_domicilio, contacto_nombre, contacto_telefono, valor_acordado, aceptacion_familia_at, traslado_antes, traslado_despues, google_sync_estado, nino_nombre, nino_fecha_nacimiento, pacientes_domiciliarios(nombre,rut), profiles!citas_paciente_id_fkey(nombre, telefono), profesionales(nombre), servicios(nombre, duracion_minutos)",
     )
     .eq("id", citaId)
     .single();
 
   if (!cita) notFound();
+  if (cita.modalidad === "domicilio") return <CitaDomicilioDetalle cita={cita as CitaDomicilio} />;
 
   const paciente = unico(cita.profiles);
   const profesional = unico(cita.profesionales);
@@ -53,7 +56,7 @@ export default async function DetalleCitaPage({
     <div className="w-full max-w-md px-6 py-8">
       <h1 className="text-2xl font-semibold">{servicio?.nombre}</h1>
       <p className="text-sm text-muted-foreground">
-        {paciente?.nombre} — con {profesional?.nombre}
+        {nombreAtendido(cita, paciente?.nombre)} — con {profesional?.nombre}
       </p>
 
       {reagendada && <p className="mt-4 text-sm text-green-600">Cita reagendada con éxito.</p>}

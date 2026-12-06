@@ -1,22 +1,22 @@
 // Colores corporativos Rehabilita.me, tomados directamente del logo oficial
 // (public/images/logo-pagina.png en rehabilitame.cl).
-export const NAVY = "#1F3B50";
-export const NAVY_DARK = "#16293A";
-export const GOLD = "#988757";
+export const NAVY = "#0D253F";
+export const NAVY_DARK = "#0A1D32";
+export const GOLD = "#D7B56D";
 
 // Logo oficial, hosteado en el sitio público (rehabilitame.cl) — los clientes
 // de correo no pueden cargar archivos locales, necesitan una URL absoluta.
-export const LOGO_URL = "https://rehabilitame.cl/images/logo-email.png";
-export const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://rehabilitame.cl";
+export const LOGO_URL = "https://rehabilitame.cl/images/b12/avatar.png";
+export const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://app-centro-rehabilitame.vercel.app").replace(/\/$/, "");
 
 export const bodyStyle = {
-  backgroundColor: "#eef1f4",
+  backgroundColor: "#F8F5EE",
   fontFamily: "Helvetica, Arial, sans-serif",
   padding: "24px 0",
 };
 
 export const containerStyle = {
-  maxWidth: "480px",
+  maxWidth: "560px",
   margin: "0 auto",
 };
 
@@ -24,6 +24,7 @@ export const headerCardStyle = {
   backgroundColor: "#ffffff",
   borderRadius: "16px",
   padding: "20px",
+  borderTop: `4px solid ${GOLD}`,
   textAlign: "center" as const,
   marginBottom: "8px",
 };
@@ -31,7 +32,7 @@ export const headerCardStyle = {
 export const bandStyle = {
   backgroundColor: NAVY,
   borderRadius: "16px",
-  padding: "18px 24px",
+  padding: "28px 24px",
   marginBottom: "8px",
 };
 
@@ -44,6 +45,8 @@ export const bandTextStyle = {
 
 export const bandTextBoldStyle = {
   ...bandTextStyle,
+  fontSize: "28px",
+  lineHeight: "34px",
   fontWeight: 700,
 };
 
@@ -61,7 +64,7 @@ export const avatarStyle = {
   lineHeight: "56px",
   borderRadius: "50%",
   backgroundColor: "#f1ece0",
-  color: GOLD,
+  color: "#78622F",
   fontSize: "20px",
   fontWeight: 700,
   textAlign: "center" as const,
@@ -78,7 +81,7 @@ export const profesionalNombreStyle = {
 
 export const especialidadStyle = {
   fontSize: "13px",
-  color: GOLD,
+  color: "#78622F",
   fontWeight: 600,
   margin: 0,
   textAlign: "center" as const,

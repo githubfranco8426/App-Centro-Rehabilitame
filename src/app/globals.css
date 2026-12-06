@@ -83,6 +83,31 @@
   --sidebar-ring: oklch(0.36 0.075 255);
 }
 
+/* Rehabilítame Kids (0–3 años): verde #176451, durazno y Nunito, como rehabilitame.cl */
+[data-linea="kids"] {
+  --font-geist-sans: var(--font-nunito);
+  --font-manrope: var(--font-nunito);
+  --background: oklch(0.985 0.012 95);
+  --foreground: oklch(0.3 0.03 175);
+  --primary: oklch(0.44 0.085 162);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.03 160);
+  --secondary-foreground: oklch(0.35 0.06 162);
+  --muted: oklch(0.96 0.015 120);
+  --muted-foreground: oklch(0.5 0.03 170);
+  --accent: oklch(0.8 0.09 55);
+  --accent-foreground: oklch(0.3 0.05 45);
+  --border: oklch(0.91 0.02 150);
+  --input: oklch(0.91 0.02 150);
+  --ring: oklch(0.44 0.085 162);
+  --radius: 0.9rem;
+  font-family: var(--font-nunito), system-ui, sans-serif;
+}
+[data-linea="kids"] .bg-zinc-50 { background-color: var(--background); }
+[data-linea="kids"] .liquid-bg { background: linear-gradient(145deg, #eaf4ee 0%, #fbf8f0 55%, #fdf0e3 100%) !important; }
+/* El durazno es de fondo; como texto se usa un tono más oscuro legible */
+[data-linea="kids"] .text-accent { color: oklch(0.52 0.12 45); }
+
 .dark {
   --background: oklch(0.18 0.02 250);
   --foreground: oklch(0.96 0.005 240);

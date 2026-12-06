@@ -1,3 +1,4 @@
+import { obtenerAccessTokenValido } from "@/lib/google/tokens";
 import { notFound } from "next/navigation";
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 import { es } from "date-fns/locale";
@@ -44,7 +45,7 @@ export default async function EditarProfesionalPage({
 
   const { data: profesional } = await supabase
     .from("profesionales")
-    .select("id, nombre, activo, especialidad_id")
+    .select("id, nombre, activo, especialidad_id, domicilio_habilitado")
     .eq("id", profesionalId)
     .single();
 
@@ -57,7 +58,7 @@ export default async function EditarProfesionalPage({
 
   const { data: disponibilidad } = await supabase
     .from("disponibilidad_semanal")
-    .select("id, dia_semana, hora_inicio, hora_fin")
+    .select("id, dia_semana, hora_inicio, hora_fin, modalidad")
     .eq("profesional_id", profesionalId)
     .order("dia_semana")
     .order("hora_inicio");
@@ -68,6 +69,7 @@ export default async function EditarProfesionalPage({
     .eq("profesional_id", profesionalId)
     .order("fecha_inicio");
 
+  const googleVigente = !!(await obtenerAccessTokenValido(profesionalId)).token;
   const { data: googleToken } = await supabase
     .from("profesional_google_tokens")
     .select("email")
@@ -110,6 +112,7 @@ export default async function EditarProfesionalPage({
               <input type="checkbox" name="activo" defaultChecked={profesional.activo} />
               Activo (visible para reservar)
             </label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="domicilioHabilitado" defaultChecked={profesional.domicilio_habilitado} />Habilitado para evaluaciones domiciliarias</label>
             <Button type="submit" className="self-start">
               Guardar
             </Button>
@@ -129,7 +132,7 @@ export default async function EditarProfesionalPage({
             {(disponibilidad ?? []).map((d) => (
               <div key={d.id} className="flex items-center justify-between rounded border px-3 py-2 text-sm">
                 <span>
-                  {nombreDia(d.dia_semana)} — {d.hora_inicio.slice(0, 5)} a {d.hora_fin.slice(0, 5)}
+                  {d.modalidad === "domicilio" ? "Domicilio" : "Consulta"} · {nombreDia(d.dia_semana)} — {d.hora_inicio.slice(0, 5)} a {d.hora_fin.slice(0, 5)}
                 </span>
                 <form action={eliminarDisponibilidad.bind(null, profesionalId, d.id)}>
                   <Button type="submit" variant="ghost" size="sm">
@@ -140,9 +143,11 @@ export default async function EditarProfesionalPage({
             ))}
           </div>
 
+          <p className="my-3 text-sm text-muted-foreground">Con Google conectado, usa eventos «Cupos de consulta» o «Cupos de domicilio». La disponibilidad semanal se usa sólo para profesionales sin Google conectado.</p>
           <form action={agregarDisp} className="mt-4 flex flex-wrap items-end gap-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="diaSemana">Día</Label>
+              <label className="grid gap-2 text-sm">Modalidad<select name="modalidad" className="rounded border bg-background p-2"><option value="consulta">Consulta</option><option value="domicilio">Domicilio</option></select></label>
+                <Label htmlFor="diaSemana">Día</Label>
               <LabeledSelect
                 name="diaSemana"
                 items={DIAS_SEMANA.map((d) => ({ id: String(d.valor), nombre: d.nombre }))}
@@ -221,7 +226,17 @@ export default async function EditarProfesionalPage({
           <CardTitle className="text-base">Google Calendar</CardTitle>
         </CardHeader>
         <CardContent>
-          {googleToken ? (
+          {googleToken && !googleVigente ? (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-red-700">
+                La conexión con <span className="font-medium">{googleToken.email}</span> caducó. Mientras no
+                se reconecte, la agenda online de este profesional no muestra horas.
+              </p>
+              <a href={`/api/google/connect?profesionalId=${profesionalId}`} className={buttonVariants({ size: "sm" })}>
+                Reconectar
+              </a>
+            </div>
+          ) : googleToken ? (
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
                 Conectado como <span className="font-medium text-foreground">{googleToken.email}</span>. Las

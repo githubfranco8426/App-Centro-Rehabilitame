@@ -2,7 +2,7 @@ export function LiquidBackground({ photo = false }: { photo?: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="liquid-bg pointer-events-none absolute inset-0 overflow-hidden"
       style={{
         background: photo
           ? "linear-gradient(145deg, #f2f6f8 0%, #fbfaf7 55%, #f4efe6 100%)"

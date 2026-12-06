@@ -52,6 +52,8 @@ const actualizarSchema = z.object({
   duracionMinutos: z.coerce.number().int().positive("La duración tiene que ser mayor a 0"),
   precio: z.coerce.number().int().nonnegative("El precio no puede ser negativo"),
   activo: z.string().optional(),
+  domicilioHabilitado: z.string().optional(),
+  linea: z.enum(["adultos", "kids"]).optional(),
 });
 
 export async function actualizarServicio(servicioId: string, formData: FormData): Promise<void> {
@@ -62,6 +64,8 @@ export async function actualizarServicio(servicioId: string, formData: FormData)
     duracionMinutos: formData.get("duracionMinutos"),
     precio: formData.get("precio"),
     activo: formData.get("activo") ?? undefined,
+    domicilioHabilitado: formData.get("domicilioHabilitado") ?? undefined,
+    linea: formData.has("lineaEnviada") ? (formData.get("linea") === "kids" ? "kids" : "adultos") : undefined,
   });
   if (!parsed.success) {
     redirigirConError(path, parsed.error.issues[0]?.message ?? "Datos inválidos.");
@@ -76,6 +80,8 @@ export async function actualizarServicio(servicioId: string, formData: FormData)
       duracion_minutos: parsed.data.duracionMinutos,
       precio: parsed.data.precio,
       activo: parsed.data.activo === "on",
+      ...(parsed.data.linea ? { linea: parsed.data.linea } : {}),
+      domicilio_habilitado: parsed.data.domicilioHabilitado === "on",
     })
     .eq("id", servicioId);
 

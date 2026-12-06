@@ -5,9 +5,12 @@ import { createClient } from "@/lib/supabase/server";
 import { cn, unico } from "@/lib/utils";
 import { formatCLP } from "@/lib/dinero";
 import { iconoEspecialidad, colorEspecialidad } from "@/lib/especialidades-ui";
-import { obtenerContactoCompleto } from "@/lib/citas/borrador-contacto";
 import { LiquidBackground } from "@/components/liquid-background";
 import { ReservaPasos } from "@/components/reservar/reserva-pasos";
+import { ModalidadAtencion } from "@/components/reservar/modalidad-atencion";
+import { esServicioDomiciliario, descripcionAtencion } from "@/lib/citas/modalidad";
+import { obtenerLinea } from "@/lib/linea";
+import { CambiarLinea } from "@/components/reservar/cambiar-linea";
 
 type ServicioRow = {
   id: string;
@@ -19,9 +22,35 @@ type ServicioRow = {
 export default async function ReservarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ especialidad?: string; profesional?: string; modo?: string }>;
+  searchParams: Promise<{ especialidad?: string; profesional?: string; modo?: string; modalidad?: string }>;
 }) {
-  const { especialidad: especialidadId, profesional: profesionalId, modo } = await searchParams;
+  const { especialidad: especialidadId, profesional: profesionalId, modo, modalidad } = await searchParams;
+  if (modalidad === "domicilio") redirect("/solicitar-evaluacion");
+  const linea = await obtenerLinea();
+  const kids = linea === "kids";
+  if (!especialidadId && !profesionalId && modo !== "profesional" && modalidad !== "consulta") {
+    return <div className="relative flex flex-1 flex-col items-center overflow-hidden bg-zinc-50 dark:bg-black">
+      <LiquidBackground photo />
+      <main className="relative flex w-full max-w-3xl flex-col gap-6 px-6 py-12">
+        {kids ? (
+          <section className="rounded-3xl bg-primary px-6 py-7 text-primary-foreground sm:px-8 sm:py-9" aria-label="Agenda Rehabilítame Kids">
+            <p className="text-sm font-bold text-primary-foreground/80">De 0 a 3 años · Iquique</p>
+            <h1 className="font-heading mt-3 text-balance text-2xl font-extrabold leading-tight sm:text-3xl">Agenda la evaluación de tu hijo o hija</h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-primary-foreground/85">Kinesiología y fonoaudiología infantil con Franco y Bárbara. Valor de lanzamiento $30.000 por atención.</p>
+          </section>
+        ) : (
+          <section className="rounded-3xl bg-[#12304A] px-6 py-7 text-white sm:px-8 sm:py-9" aria-label="Agenda Rehabilitame">
+            <p className="text-xs font-medium uppercase tracking-widest text-white/70">Kinesiología y Fonoaudiología</p>
+            <h1 className="font-heading mt-3 text-balance text-2xl font-semibold leading-tight sm:text-3xl">Agenda tu atención con Rehabilitame</h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/80">Atención en consulta y rehabilitación en tu hogar, en Iquique y Alto Hospicio.</p>
+          </section>
+        )}
+        <p className="font-heading text-lg font-semibold">¿Dónde necesitas la atención?</p>
+        <ModalidadAtencion kids={kids} />
+        <CambiarLinea linea={linea} />
+      </main>
+    </div>;
+  }
   const supabase = await createClient();
 
   // "Buscar por profesional" resuelve a la especialidad de ese profesional
@@ -33,14 +62,12 @@ export default async function ReservarPage({
       .select("especialidad_id")
       .eq("id", profesionalId)
       .maybeSingle();
-    if (profesional) redirect(`/reservar?especialidad=${profesional.especialidad_id}`);
+    if (profesional) redirect(`/reservar?especialidad=${profesional.especialidad_id}&profesional=${profesionalId}`);
   }
 
-  // Paso "Servicio" solo se muestra si ya elegiste especialidad Y ya te
-  // identificaste (/reservar/identificacion) — si falta cualquiera de las
-  // dos cosas, primero hay que resolver eso.
+  // Los servicios y horarios se muestran antes de pedir identificación.
   if (!especialidadId) {
-    if (!modo) redirect("/reservar?modo=especialidad");
+    if (!modo) redirect("/reservar?modo=especialidad&modalidad=consulta");
 
     if (modo === "profesional") {
       const { data: profesionales } = await supabase
@@ -98,12 +125,12 @@ export default async function ReservarPage({
     const [{ data: especialidades }, { data: profesionalesActivos }, { data: serviciosActivos }] = await Promise.all([
       supabase.from("especialidades").select("id, nombre").order("created_at"),
       supabase.from("profesionales").select("especialidad_id").eq("activo", true),
-      supabase.from("servicios").select("especialidad_id").eq("activo", true),
+      supabase.from("servicios").select("id,nombre,especialidad_id,duracion_minutos,precio").eq("activo", true).eq("linea", linea).order("nombre"),
     ]);
     const especialidadesDisponibles = (especialidades ?? []).filter(
       (especialidad) =>
         profesionalesActivos?.some((profesional) => profesional.especialidad_id === especialidad.id) &&
-        serviciosActivos?.some((servicio) => servicio.especialidad_id === especialidad.id),
+        serviciosActivos?.some((servicio) => servicio.especialidad_id === especialidad.id && !esServicioDomiciliario(servicio.nombre)),
     );
 
     return (
@@ -111,26 +138,26 @@ export default async function ReservarPage({
         <LiquidBackground photo />
         <main className="relative flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-16">
           <div>
-            <h1 className="font-heading text-2xl font-semibold tracking-tight">Reservar hora</h1>
+            <h1 className="font-heading text-2xl font-semibold tracking-tight">{kids ? "Atención infantil en consulta" : "Atención en consulta"}</h1>
             <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-              ¿Qué atención necesitas?
+              {kids ? "Elige una evaluación para ver los horarios. Si no sabes por dónde empezar, escríbenos por WhatsApp." : "¿Qué atención necesitas?"}
             </p>
-            <Link href="/" className="mt-1 inline-block text-sm underline text-muted-foreground">
-              ‹ Volver al inicio
+            <Link href="/reservar" className="mt-1 inline-block text-sm underline text-muted-foreground">
+              ‹ Cambiar lugar de atención
             </Link>
             <Link href="/reservar?modo=profesional" className="ml-5 inline-block text-sm font-medium underline text-primary">
               Prefiero elegir profesional
             </Link>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <p className="text-sm text-muted-foreground">Elige tu atención. Verás los horarios antes de ingresar tus datos.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
             {especialidadesDisponibles.map((especialidad, i) => {
               const Icono = iconoEspecialidad[especialidad.nombre] ?? Activity;
               const colores = colorEspecialidad[especialidad.nombre];
               return (
-                <Link
+                <section
                   key={especialidad.id}
-                  href={`/reservar?especialidad=${especialidad.id}`}
-                  className="animate-in fade-in slide-in-from-bottom-4 group relative block h-full overflow-hidden rounded-2xl border border-white/40 shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgb(0,0,0,0.12)] dark:border-white/10 dark:shadow-[0_8px_30px_rgb(0,0,0,0.35)]"
+                  className="animate-in fade-in slide-in-from-bottom-4 relative h-full overflow-hidden rounded-2xl border border-white/40 shadow-[0_8px_30px_rgb(0,0,0,0.06)] dark:border-white/10"
                   style={{ animationDelay: `${100 + i * 80}ms`, animationDuration: "600ms" }}
                 >
                   <div className="glass-panel absolute inset-0" />
@@ -144,14 +171,21 @@ export default async function ReservarPage({
                     >
                       <Icono className="size-5" />
                     </div>
-                    <span className={cn("font-heading text-base font-medium", colores?.text)}>
+                    <h2 className={cn("font-heading text-base font-medium", colores?.text)}>
                       {especialidad.nombre}
-                    </span>
+                    </h2>
+                    <div className="grid w-full gap-2 text-left">
+                      {serviciosActivos?.filter((s) => s.especialidad_id === especialidad.id && !esServicioDomiciliario(s.nombre)).map((s) => <Link key={s.id} href={`/reservar/${s.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-primary/15 bg-background/80 p-4 transition-colors hover:border-primary hover:bg-primary/5">
+                        <span><span className="block text-sm font-medium">{s.nombre}</span><span className="mt-1 block text-sm text-muted-foreground">{descripcionAtencion(s.nombre, especialidad.nombre)}</span><span className="mt-2 block text-xs text-muted-foreground">{s.duracion_minutos} min{s.precio != null && ` · Valor: ${formatCLP(s.precio)}`}</span></span>
+                        <span aria-hidden="true" className="text-primary">→</span>
+                      </Link>)}
+                    </div>
                   </div>
-                </Link>
+                </section>
               );
             })}
           </div>
+          <CambiarLinea linea={linea} />
           {especialidadesDisponibles.length === 0 && (
             <p className="rounded-2xl bg-white p-6 text-sm text-muted-foreground shadow-sm">
               En este momento no hay atenciones disponibles para reservar en línea. {" "}
@@ -166,19 +200,15 @@ export default async function ReservarPage({
     );
   }
 
-  const contacto = await obtenerContactoCompleto();
-  if (!contacto) {
-    redirect(`/reservar/identificacion?especialidad=${especialidadId}`);
-  }
-
   const { data } = await supabase
     .from("servicios")
     .select("id, nombre, duracion_minutos, precio")
     .eq("activo", true)
+    .eq("linea", linea)
     .eq("especialidad_id", especialidadId)
     .order("nombre");
 
-  const servicios = (data ?? []) as ServicioRow[];
+  const servicios = ((data ?? []) as ServicioRow[]).filter((s) => !esServicioDomiciliario(s.nombre));
 
   const { data: especialidad } = await supabase
     .from("especialidades")
@@ -196,7 +226,7 @@ export default async function ReservarPage({
 
       <main className="relative flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-16">
         <ReservaPasos
-          pasoActual={2}
+          pasoActual={1}
           especialidadId={especialidadId}
           titulo={especialidadNombre ? `Reservar hora — ${especialidadNombre}` : "Reservar hora"}
         />
@@ -206,7 +236,7 @@ export default async function ReservarPage({
             Cuéntanos qué necesitas y te ayudamos a agendar tu hora.
           </p>
           <Link
-            href="/reservar?modo=especialidad"
+            href="/reservar?modo=especialidad&modalidad=consulta"
             className="mt-1 inline-block text-sm underline text-muted-foreground"
           >
             Ver otras especialidades
@@ -227,7 +257,7 @@ export default async function ReservarPage({
                 {servicios.map((servicio, i) => (
                   <Link
                     key={servicio.id}
-                    href={`/reservar/${servicio.id}`}
+                    href={`/reservar/${servicio.id}${profesionalId ? `?profesional=${profesionalId}` : ""}`}
                     className="animate-in fade-in slide-in-from-bottom-4 group relative block h-full overflow-hidden rounded-2xl border border-white/40 shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgb(0,0,0,0.12)] dark:border-white/10 dark:shadow-[0_8px_30px_rgb(0,0,0,0.35)]"
                     style={{ animationDelay: `${100 + i * 80}ms`, animationDuration: "600ms" }}
                   >
@@ -253,10 +283,12 @@ export default async function ReservarPage({
                         </div>
                       </div>
 
+                      <p className="text-sm text-muted-foreground">{descripcionAtencion(servicio.nombre, especialidadNombre ?? "rehabilitación")}</p>
+
                       <div className="mt-auto flex items-center justify-between">
-                        <span className="text-sm text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {servicio.duracion_minutos} min
-                          {servicio.precio != null && ` · ${formatCLP(servicio.precio)}`}
+                          {servicio.precio != null && ` · Valor: ${formatCLP(servicio.precio)}`}
                         </span>
                         <span className="rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background transition-transform group-hover:scale-105">
                           Agendar

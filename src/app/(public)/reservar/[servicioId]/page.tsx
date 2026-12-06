@@ -1,5 +1,7 @@
+import { whatsappLink } from "@/lib/whatsapp";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { esServicioDomiciliario } from "@/lib/citas/modalidad";
 import { addDays, format } from "date-fns";
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 import { es } from "date-fns/locale";
@@ -7,7 +9,6 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { ZONA_HORARIA } from "@/lib/tiempo";
 import { obtenerSlotsDisponibles } from "@/lib/citas/disponibilidad";
-import { obtenerContactoCompleto } from "@/lib/citas/borrador-contacto";
 import { unico } from "@/lib/utils";
 import { LiquidBackground } from "@/components/liquid-background";
 import { ReservaPasos } from "@/components/reservar/reserva-pasos";
@@ -32,34 +33,33 @@ export default async function ElegirHorarioPage({
   searchParams,
 }: {
   params: Promise<{ servicioId: string }>;
-  searchParams: Promise<{ fecha?: string }>;
+  searchParams: Promise<{ fecha?: string; profesional?: string }>;
 }) {
   const { servicioId } = await params;
-  const { fecha: fechaParam } = await searchParams;
+  const { fecha: fechaParam, profesional: profesionalId } = await searchParams;
 
   const supabase = await createClient();
 
   const { data: servicio } = await supabase
     .from("servicios")
-    .select("id, nombre, duracion_minutos, precio, especialidad_id, especialidades(nombre)")
+    .select("id, nombre, duracion_minutos, precio, especialidad_id, linea, especialidades(nombre)")
     .eq("id", servicioId)
+    .eq("activo", true)
     .single();
 
   if (!servicio) notFound();
-
-  const contacto = await obtenerContactoCompleto();
-  if (!contacto) {
-    redirect(`/reservar/identificacion?especialidad=${servicio.especialidad_id}`);
-  }
+  if (esServicioDomiciliario(servicio.nombre)) redirect("/solicitar-evaluacion");
 
   const especialidadNombre = unico(servicio.especialidades)?.nombre;
 
-  const { data: profesional } = await supabase
+  let profesionalesQuery = supabase
     .from("profesionales")
     .select("id, nombre")
     .eq("especialidad_id", servicio.especialidad_id)
     .eq("activo", true)
-    .order("nombre")
+    .order("nombre");
+  if (profesionalId) profesionalesQuery = profesionalesQuery.eq("id", profesionalId);
+  const { data: profesional } = await profesionalesQuery
     .limit(1)
     .maybeSingle();
 
@@ -92,11 +92,13 @@ export default async function ElegirHorarioPage({
 
       <main className="relative grid w-full max-w-4xl flex-1 gap-6 px-6 py-16 lg:grid-cols-[1fr_18rem]">
         <div className="flex flex-col gap-6">
+          <p className="text-sm font-medium text-primary">{servicio.linea === "kids" ? "Rehabilítame Kids · Atención en consulta" : "Atención en consulta"}</p>
           <ReservaPasos
-            pasoActual={3}
+            pasoActual={2}
             especialidadId={servicio.especialidad_id}
             servicioId={servicioId}
-            titulo="Selecciona fecha y hora de tu servicio"
+            profesionalId={profesional?.id}
+            titulo="Elige tu horario"
           />
 
           {profesional && <ProfesionalBanner nombre={profesional.nombre} especialidad={especialidadNombre} />}
@@ -119,7 +121,7 @@ export default async function ElegirHorarioPage({
                     return (
                       <Link
                         key={diaStr}
-                        href={`/reservar/${servicioId}?fecha=${diaStr}`}
+                        href={`/reservar/${servicioId}?fecha=${diaStr}${profesional ? `&profesional=${profesional.id}` : ""}`}
                         className={cn(
                           "flex shrink-0 flex-col items-center gap-0.5 rounded-2xl border border-transparent px-3 py-2 text-center text-xs transition-all",
                           activo
@@ -137,7 +139,16 @@ export default async function ElegirHorarioPage({
                 <div className="mt-6 flex flex-col gap-6">
                   {slots.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                      No hay horarios disponibles este día. Probá otra fecha.
+                      No hay horarios disponibles este día. Elige otra fecha o{" "}
+                      <a
+                        href={whatsappLink(`Hola, quiero agendar: ${servicio.nombre}. ¿Qué horarios tienen disponibles?`)}
+                        target="_blank"
+                        rel="noopener"
+                        className="font-medium text-primary underline underline-offset-2"
+                      >
+                        pregúntanos por WhatsApp
+                      </a>
+                      .
                     </p>
                   ) : (
                     ordenGrupos.map((grupo) => {
@@ -165,11 +176,7 @@ export default async function ElegirHorarioPage({
                     })
                   )}
 
-                  {slots.length > 0 && (
-                    <p className="flex items-center gap-2 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
-                      ⚠️ Las horas disponibles podrían agotarse, ¡agenda lo antes posible!
-                    </p>
-                  )}
+                  <p className="text-xs text-muted-foreground">Selecciona una hora para completar tus datos y confirmar.</p>
                 </div>
               </>
             )}
