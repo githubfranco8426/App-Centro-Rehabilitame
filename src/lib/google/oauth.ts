@@ -1,7 +1,17 @@
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
-const SCOPE = "https://www.googleapis.com/auth/calendar openid email";
+const SCOPE_CALENDARIO = "https://www.googleapis.com/auth/calendar";
+const SCOPE = `${SCOPE_CALENDARIO} openid email`;
+
+/**
+ * Google deja desmarcar permisos sueltos en la pantalla de consentimiento.
+ * Sin el de calendario la conexión "funciona" pero no puede leer los cupos,
+ * así que hay que rechazarla en vez de guardarla.
+ */
+export function incluyeCalendario(scopeConcedido: string | undefined): boolean {
+  return (scopeConcedido ?? "").split(" ").includes(SCOPE_CALENDARIO);
+}
 
 export function generarNonce(): string {
   return crypto.randomUUID();
@@ -36,6 +46,7 @@ export async function exchangeCodeForTokens(code: string): Promise<{
   access_token: string;
   refresh_token?: string;
   expires_in: number;
+  scope?: string;
 }> {
   const res = await fetch(TOKEN_URL, {
     method: "POST",

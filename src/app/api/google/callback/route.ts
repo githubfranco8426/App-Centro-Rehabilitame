@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { exchangeCodeForTokens, obtenerEmailConectado, parseState } from "@/lib/google/oauth";
+import { exchangeCodeForTokens, incluyeCalendario, obtenerEmailConectado, parseState } from "@/lib/google/oauth";
 
 const NONCE_COOKIE = "g_oauth_nonce";
 
@@ -26,6 +26,14 @@ export async function GET(request: NextRequest) {
 
   try {
     const tokens = await exchangeCodeForTokens(code);
+    if (!incluyeCalendario(tokens.scope)) {
+      return irA(
+        `/admin/profesionales/${profesionalId}?error=` +
+          encodeURIComponent(
+            "Falta el permiso del calendario. Vuelve a conectar y, en la pantalla de Google, marca la casilla del calendario (o «Seleccionar todo») antes de continuar.",
+          ),
+      );
+    }
     if (!tokens.refresh_token) {
       return irA(
         `/admin/profesionales/${profesionalId}?error=` +
